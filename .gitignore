@@ -2,7 +2,7 @@ node_modules/
 dist/
 .env
 .wrangler/
-
 .backups/
 *.Zone.Identifier
-backend/
+.DS_Store
+*.tar.gz
