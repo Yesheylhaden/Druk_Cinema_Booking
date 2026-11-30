@@ -25,6 +25,7 @@ CREATE SCHEMA IF NOT EXISTS notifications;
 CREATE TABLE IF NOT EXISTS notifications.deliveries(id UUID PRIMARY KEY,recipient TEXT NOT NULL,subject TEXT NOT NULL,status TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW(),accepted_at TIMESTAMPTZ);
 CREATE SCHEMA IF NOT EXISTS search;
 CREATE TABLE IF NOT EXISTS search.documents(movie_id INTEGER PRIMARY KEY,title TEXT NOT NULL,document JSONB NOT NULL,updated_at TIMESTAMPTZ DEFAULT NOW());
+CREATE SCHEMA IF NOT EXISTS discount;
 ALTER TABLE booking.reservations ADD COLUMN IF NOT EXISTS failure_reason TEXT;
 
 ALTER TABLE booking.reservations ADD COLUMN IF NOT EXISTS payment_id UUID;

@@ -1,7 +1,7 @@
 import express from 'express';
 import pg from 'pg';
 import {createHash,timingSafeEqual} from 'node:crypto';
-const ports={movies:4001,bookings:4002,auth:4003,profiles:4004,cinemas:4005,showtimes:4006,halls:4007,seats:4008,reservations:4009,payments:4010,tickets:4011,notifications:4012,search:4013};
+const ports={movies:4001,bookings:4002,auth:4003,profiles:4004,cinemas:4005,showtimes:4006,halls:4007,seats:4008,reservations:4009,payments:4010,tickets:4011,notifications:4012,search:4013,discounts:4014};
 export const urlFor=name=>process.env[name.toUpperCase()+'_URL']||'http://localhost:'+ports[name];
 export const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 export const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);

@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto';
 const path=new URL('../.env',import.meta.url);
 let content;let created=false;
 try{content=await readFile(path,'utf8');}catch(error){if(error.code!=='ENOENT')throw error;content=await readFile(new URL('../.env.example',import.meta.url),'utf8');created=true;}
-const keys=['SERVICE_TOKEN',...['auth','profiles','cinemas','movies','showtimes','halls','seats','reservations','payments','tickets','notifications','search','bookings'].map(name=>name.toUpperCase()+'_DB_PASSWORD')];
+const keys=['SERVICE_TOKEN',...['auth','profiles','cinemas','movies','showtimes','halls','seats','reservations','payments','tickets','notifications','search','bookings','discounts'].map(name=>name.toUpperCase()+'_DB_PASSWORD')];
 if(created)keys.push('POSTGRES_PASSWORD');
 for(const key of keys){
  const pattern=new RegExp('^'+key+'=(.*)$','m'),match=content.match(pattern);

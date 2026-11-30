@@ -1,4 +1,5 @@
 -- Discounts table
+CREATE SCHEMA IF NOT EXISTS discount;
 CREATE TABLE IF NOT EXISTS discount.discounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     code VARCHAR(50) UNIQUE NOT NULL,

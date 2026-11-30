@@ -9,6 +9,7 @@ try{
  await client.query(await read('../../bookings/src/schema.sql'));
  await client.query(await read('../../catalog/src/movies.sql'));
  await client.query(await read('../../catalog/src/theatres.sql'));
+ await client.query(await read('../../discounts/src/schema.sql'));
  await client.query(await read('./schema.sql'));
  const applied=(await client.query("SELECT 1 FROM infrastructure.migrations WHERE id='independent-services-v1'")).rows.length;
  if(!applied){
@@ -25,7 +26,7 @@ try{
   INSERT INTO tickets.records(booking_id,created_at,email_attempts,email_requested_at,emailed_at) SELECT id,created_at,email_attempts,email_requested_at,emailed_at FROM booking.reservations ON CONFLICT DO NOTHING;
   INSERT INTO infrastructure.migrations(id) VALUES('independent-services-v1');`);
  }
- const grants={auth:['identity'],profiles:['profiles'],movies:['movies'],cinemas:['cinemas'],showtimes:['showtimes'],halls:['halls'],seats:['seats'],reservations:['reservations'],payments:['payments'],tickets:['tickets'],notifications:['notifications'],search:['search'],bookings:['booking']};
+ const grants={auth:['identity'],profiles:['profiles'],movies:['movies'],cinemas:['cinemas'],showtimes:['showtimes'],halls:['halls'],seats:['seats'],reservations:['reservations'],payments:['payments'],tickets:['tickets'],notifications:['notifications'],search:['search'],bookings:['booking'],discounts:['discount']};
  for(const [name,schemas] of Object.entries(grants)){
   const role=name+'_runtime';
   if(!(await client.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rows.length)await client.query('CREATE ROLE '+role+' LOGIN');

@@ -15,6 +15,7 @@ x-runtime-env: &runtime-env
   TICKETS_URL: http://tickets:4011
   NOTIFICATIONS_URL: http://notifications:4012
   SEARCH_URL: http://search:4013
+  DISCOUNTS_URL: http://discounts:4014
 x-runtime: &runtime
   build:
     context: .
@@ -70,6 +71,7 @@ services:
       TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD:-${POSTGRES_PASSWORD}}
       NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-${POSTGRES_PASSWORD}}
       SEARCH_DB_PASSWORD: ${SEARCH_DB_PASSWORD:-${POSTGRES_PASSWORD}}
+      DISCOUNTS_DB_PASSWORD: ${DISCOUNTS_DB_PASSWORD:-${POSTGRES_PASSWORD}}
     depends_on:
       postgres:
         condition: service_healthy
@@ -185,5 +187,13 @@ services:
       PORT: 4013
       DATABASE_URL: postgresql://search_runtime:${SEARCH_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/druk_cinema
     ports: ["127.0.0.1:4013:4013"]
+  discounts:
+    <<: *runtime
+    command: ["node","services/discounts/src/server.js"]
+    environment:
+      <<: *runtime-env
+      PORT: 4014
+      DATABASE_URL: postgresql://discounts_runtime:${DISCOUNTS_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/druk_cinema
+    ports: ["127.0.0.1:4014:4014"]
 volumes:
   cinema-data:
