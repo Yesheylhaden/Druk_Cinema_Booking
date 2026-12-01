@@ -1,6 +1,7 @@
 import {attachAccountSecurityRoutes} from './account-security.js';
 import {call,requireRole} from '../../common/http.js';
 import express from 'express';
+import {allowedOrigin} from '../../common/origin.js';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {normalizeEmail,validEmail,validPassword,digest,sessionToken,hashPassword,verifyPassword} from './security.js';
 
@@ -11,7 +12,7 @@ export async function createAuthApp(pool,{origins=['http://localhost:5173'],secu
  app.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  app.get('/health',async(_req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok',service:'auth'});}catch{res.status(503).json({error:'Database unavailable'});}});
  app.use('/api/auth',(req,res,next)=>{
-  if(req.method==='POST'&&(!req.is('application/json')||req.headers.origin&&!origins.includes(req.headers.origin)||req.headers['sec-fetch-site']==='cross-site')){
+  if(req.method==='POST'&&(!req.is('application/json')||!allowedOrigin(req.headers.origin,origins.join(','))||req.headers['sec-fetch-site']==='cross-site')){
    return res.status(403).json({error:'Request origin or content type is not allowed.'});
   }next();
  });
