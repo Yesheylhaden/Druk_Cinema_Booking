@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../services/gateway/src/worker.js';
 import {resolveRoute} from '../services/gateway/src/routes.js';
+import {allowedOrigin} from '../services/common/origin.js';
 const names=['auth','profiles','cinemas','movies','showtimes','halls','seats','reservations','payments','tickets','notifications','search','bookings'];
 const env={FRONTEND_ORIGIN:'https://cinema.example',...Object.fromEntries(names.map(name=>[name.toUpperCase()+'_URL','https://'+name+'.example']))};
 const id='cfe109cf-4a7c-4ed8-9da7-6afcc111039e';
@@ -20,6 +21,13 @@ test('gateway enforces browser origins and preflight credentials',async()=>{
  assert.equal((await worker.fetch(new Request('https://gateway.example/api/movies',{headers:{Origin:'https://evil.example'}}),env)).status,403);
  const response=await worker.fetch(new Request('https://gateway.example/api/profiles/me',{method:'OPTIONS',headers:{Origin:env.FRONTEND_ORIGIN}}),env);
  assert.equal(response.status,204);assert.equal(response.headers.get('Access-Control-Allow-Credentials'),'true');
+});
+test('private-network Vite development origins work for local collaborators',async()=>{
+ const origin='http://192.168.1.42:5174';
+ assert.equal(allowedOrigin(origin,'http://localhost:5173'),true);
+ assert.equal(allowedOrigin('https://evil.example:5174','http://localhost:5173'),false);
+ const response=await worker.fetch(new Request('https://gateway.example/api/movies',{method:'OPTIONS',headers:{Origin:origin}}),env);
+ assert.equal(response.status,204);assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin);
 });
 test('gateway routes queries and cookies without forwarding internal credentials',async()=>{
  const original=globalThis.fetch;

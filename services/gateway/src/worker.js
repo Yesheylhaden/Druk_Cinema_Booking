@@ -1,7 +1,9 @@
 import {resolveRoute} from './routes.js';
+const privateNetworkHost=host=>{if(host==='localhost'||host==='127.0.0.1'||host==='[::1]')return true;const parts=host.split('.').map(Number);return parts.length===4&&parts.every(part=>Number.isInteger(part)&&part>=0&&part<=255)&&(parts[0]===10||parts[0]===127||parts[0]===192&&parts[1]===168||parts[0]===172&&parts[1]>=16&&parts[1]<=31);};
+const developmentViteOrigin=(origin,env)=>{if(env.NODE_ENV==='production')return false;try{const url=new URL(origin);return url.protocol==='http:'&&/^517[3-9]$/.test(url.port)&&privateNetworkHost(url.hostname);}catch{return false;}};
 export default {async fetch(request,env){
  const origin=request.headers.get('Origin'),origins=(env.FRONTEND_ORIGIN||'').split(',').map(value=>value.trim()).filter(Boolean);
- if(origin&&!origins.includes(origin))return new Response('Origin not allowed',{status:403});
+ if(origin&&!origins.includes(origin)&&!developmentViteOrigin(origin,env))return new Response('Origin not allowed',{status:403});
  const headers={'Access-Control-Allow-Origin':origin||origins[0],'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type',Vary:'Origin','Cache-Control':'no-store'};
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  const url=new URL(request.url),route=resolveRoute(url.pathname,request.method);
