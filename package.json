@@ -10,7 +10,9 @@
         "build": "npm run build -w frontend",
         "test": "node --test tests/*.test.js",
         "setup:env": "node scripts/init-local-env.mjs",
-        "services:health": "node scripts/wait-services.mjs"
+        "admin:provision": "docker compose run --build --rm migrate node services/auth/scripts/provision-admin.js",
+        "services:health": "node scripts/wait-services.mjs",
+        "gateway:dev": "npm run dev --prefix services/gateway -- --ip 127.0.0.1"
     },
     "type": "module",
     "overrides": {

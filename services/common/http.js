@@ -2,8 +2,8 @@ import express from 'express';
 import pg from 'pg';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {allowedOrigin} from './origin.js';
-const ports={movies:4001,bookings:4002,auth:4003,profiles:4004,cinemas:4005,showtimes:4006,halls:4007,seats:4008,reservations:4009,payments:4010,tickets:4011,notifications:4012,search:4013,discounts:4014};
-export const urlFor=name=>process.env[name.toUpperCase()+'_URL']||'http://localhost:'+ports[name];
+const ports={movies:4001,bookings:4002,auth:4003,profiles:4004,cinemas:4005,showtimes:4006,halls:4007,seats:4008,reservations:4009,payments:4010,tickets:4011,notifications:4012,search:4013,discounts:4014,reviews:4015,promotions:4016,'admin-management':4017,analytics:4018};
+export const urlFor=name=>process.env[name.toUpperCase().replaceAll('-','_')+'_URL']||'http://localhost:'+ports[name];
 export const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 export const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 export function failure(status,message,code){const error=new Error(message);error.status=status;error.code=code;return error;}
@@ -31,7 +31,7 @@ export const notify=body=>call('notifications','/internal/notifications',{body,i
 export function service(name,port=ports[name]){
  const app=express(),pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  app.disable('x-powered-by');app.use(express.json({limit:'512kb'}));app.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
- app.use((req,res,next)=>{if(req.method==='POST'&&(!req.is('application/json')||!allowedOrigin(req.headers.origin,process.env.FRONTEND_ORIGIN)||req.headers['sec-fetch-site']==='cross-site'))return res.status(403).json({error:'Request origin or content type is not allowed.'});next();});
+ app.use((req,res,next)=>{const changesData=['POST','PUT','PATCH','DELETE'].includes(req.method);if(changesData&&(['POST','PUT','PATCH'].includes(req.method)&&!req.is('application/json')||!allowedOrigin(req.headers.origin,process.env.FRONTEND_ORIGIN)||req.headers['sec-fetch-site']==='cross-site'))return res.status(403).json({error:'Request origin or content type is not allowed.'});next();});
  app.get('/health',wrap(async(_req,res)=>{await pool.query('SELECT 1');res.json({status:'ok',service:name});}));
  function start(){app.use((error,_req,res,_next)=>{if(error.retryAfter)res.set('Retry-After',error.retryAfter);const status=error.status||(error.type==='entity.parse.failed'||error.code==='22P02'?400:503);if(status>=500)console.error(name+': '+(error.code||error.name));res.status(status).json({error:status>=500&&!error.status?name+' service unavailable.':error.message,code:error.code});});return app.listen(process.env.PORT||port,'0.0.0.0');}
  return {app,pool,start};

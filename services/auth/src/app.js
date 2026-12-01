@@ -51,30 +51,30 @@ export async function createAuthApp(pool,{origins=['http://localhost:5173'],secu
   if(!await limit(req,res))return;
   const email=normalizeEmail(req.body?.email),password=req.body?.password;
   if(!validEmail(email)||typeof password!=='string'||password.length<1||password.length>128)return res.status(400).json({error:'Enter a valid email and password.'});
-  const {rows}=await pool.query('SELECT id,name,email,role,password_hash,phone,email_verified AS "emailVerified",created_at AS "createdAt" FROM identity.users WHERE email=$1',[email]),user=rows[0];
+  const {rows}=await pool.query('SELECT id,name,email,role,password_hash,phone,email_verified AS "emailVerified",created_at AS "createdAt" FROM identity.users WHERE email=$1 AND is_active=true AND removed_at IS NULL',[email]),user=rows[0];
   const matches=await verifyPassword(password,user?.password_hash||dummyHash);
   if(!user||!matches)return res.status(401).json({error:'Incorrect email or password.'});
   const client=await pool.connect();
-  try{await client.query('BEGIN');const locked=(await client.query('SELECT password_hash,email,role FROM identity.users WHERE id=$1 FOR UPDATE',[user.id])).rows[0];if(!locked||locked.password_hash!==user.password_hash||locked.email!==user.email){await client.query('ROLLBACK');return res.status(401).json({error:'Account changed. Please log in again.'});}const {password_hash,...publicUser}=user;publicUser.role=locked.role;const result=await issue(client,req,res,publicUser,200);await client.query('COMMIT');cookie(res,result.token);res.json({user:publicUser});}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+  try{await client.query('BEGIN');const locked=(await client.query('SELECT password_hash,email,role,is_active,removed_at FROM identity.users WHERE id=$1 FOR UPDATE',[user.id])).rows[0];if(!locked||locked.password_hash!==user.password_hash||locked.email!==user.email||!locked.is_active||locked.removed_at){await client.query('ROLLBACK');return res.status(401).json({error:'Account changed. Please log in again.'});}const {password_hash,...publicUser}=user;publicUser.role=locked.role;const result=await issue(client,req,res,publicUser,200);await client.query('COMMIT');cookie(res,result.token);res.json({user:publicUser});}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
  }));
  app.get('/api/auth/me',wrap(async(req,res)=>{
   const token=sessionToken(req.headers.cookie);
   if(!token)return res.status(401).json({error:'Please sign in to continue.'});
-  const {rows}=await pool.query('SELECT u.id,u.name,u.email,u.role,u.phone,u.email_verified AS "emailVerified",u.created_at AS "createdAt" FROM identity.sessions s JOIN identity.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()',[digest(token)]);
+  const {rows}=await pool.query('SELECT u.id,u.name,u.email,u.role,u.phone,u.email_verified AS "emailVerified",u.created_at AS "createdAt" FROM identity.sessions s JOIN identity.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=true AND u.removed_at IS NULL',[digest(token)]);
   if(!rows[0]){cookie(res,'',0);return res.status(401).json({error:'Your session has expired. Please sign in again.'});}
   res.json({user:rows[0]});
  }));
  // Resolve role from the database on every protected request; browser role values are never trusted.
  const adminSession=wrap(async(req,res,next)=>{
   const token=sessionToken(req.headers.cookie);
-  const user=token?(await pool.query('SELECT u.id,u.role FROM identity.sessions s JOIN identity.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()',[digest(token)])).rows[0]:null;
+  const user=token?(await pool.query('SELECT u.id,u.role FROM identity.sessions s JOIN identity.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=true AND u.removed_at IS NULL',[digest(token)])).rows[0]:null;
   if(!user)return res.status(401).json({error:'Please sign in to continue.'});
   req.account=user;next();
  });
  app.get('/api/auth/admin/users',adminSession,requireRole('admin'),wrap(async(req,res)=>{
   const page=Number(req.query.page||1);
   if(!Number.isSafeInteger(page)||page<1||page>100000)return res.status(400).json({error:'Invalid page.'});
-  const result=await pool.query('SELECT id,name,email,role,email_verified AS "emailVerified",created_at AS "createdAt" FROM identity.users ORDER BY created_at DESC,id LIMIT 50 OFFSET $1',[(page-1)*50]);
+  const result=await pool.query('SELECT id,name,email,role,email_verified AS "emailVerified",created_at AS "createdAt" FROM identity.users WHERE removed_at IS NULL ORDER BY created_at DESC,id LIMIT 50 OFFSET $1',[(page-1)*50]);
   res.json({users:result.rows,page,hasMore:result.rows.length===50});
  }));
  app.post('/api/auth/logout',wrap(async(req,res)=>{

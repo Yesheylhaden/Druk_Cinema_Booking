@@ -1,4 +1,4 @@
-import { service, wrap, authenticate, failure, uuid } from '../../common/http.js';
+import { service, wrap, authenticate, requireRole, internalOnly, failure, uuid } from '../../common/http.js';
 
 const { app, pool, start } = service('discounts');
 
@@ -131,7 +131,7 @@ app.post('/api/discounts/validate', wrap(async (req, res) => {
 }));
 
 // Create discount (admin only)
-app.post('/api/discounts', authenticate(), wrap(async (req, res) => {
+app.post('/api/discounts', authenticate(), requireRole('admin'), wrap(async (req, res) => {
     const { 
         code, 
         description, 
@@ -187,7 +187,7 @@ app.post('/api/discounts', authenticate(), wrap(async (req, res) => {
 }));
 
 // Update discount (admin only)
-app.put('/api/discounts/:id', authenticate(), wrap(async (req, res) => {
+app.put('/api/discounts/:id', authenticate(), requireRole('admin'), wrap(async (req, res) => {
     if (!uuid(req.params.id)) throw failure(404, 'Discount not found.');
     
     const { 
@@ -281,7 +281,7 @@ app.put('/api/discounts/:id', authenticate(), wrap(async (req, res) => {
 }));
 
 // Delete discount (admin only)
-app.delete('/api/discounts/:id', authenticate(), wrap(async (req, res) => {
+app.delete('/api/discounts/:id', authenticate(), requireRole('admin'), wrap(async (req, res) => {
     if (!uuid(req.params.id)) throw failure(404, 'Discount not found.');
     
     const { rows } = await pool.query(
@@ -294,25 +294,50 @@ app.delete('/api/discounts/:id', authenticate(), wrap(async (req, res) => {
     res.status(204).send();
 }));
 
-// Increment usage count (internal endpoint)
-app.post('/internal/discounts/:id/use', wrap(async (req, res) => {
-    if (!uuid(req.params.id)) throw failure(404, 'Discount not found.');
-    
-    const { rows } = await pool.query(
-        `UPDATE discount.discounts 
-         SET usage_count = usage_count + 1 
-         WHERE id = $1 
-         RETURNING usage_count, usage_limit`,
-        [req.params.id]
-    );
-    
-    if (rows.length === 0) throw failure(404, 'Discount not found.');
-    
-    res.json({
-        usageCount: rows[0].usage_count,
-        usageLimit: rows[0].usage_limit,
-        limitReached: rows[0].usage_limit ? rows[0].usage_count >= rows[0].usage_limit : false
-    });
+app.post('/internal/discounts/:id/reserve', internalOnly, wrap(async (req,res) => {
+    const {paymentId}=req.body||{};
+    if(!uuid(req.params.id)||!uuid(paymentId))throw failure(400,'Invalid discount reservation.');
+    const client=await pool.connect();
+    try{
+        await client.query('BEGIN');
+        const discount=(await client.query('SELECT id,usage_limit,usage_count FROM discount.discounts WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];
+        if(!discount)throw failure(404,'Discount not found.');
+        const prior=(await client.query('SELECT discount_id,status FROM discount.redemptions WHERE payment_id=$1 FOR UPDATE',[paymentId])).rows[0];
+        if(prior){if(prior.discount_id!==discount.id)throw failure(409,'Payment already has another discount.');await client.query('COMMIT');return res.json({reserved:true,status:prior.status});}
+        if(discount.usage_limit){
+            const reserved=Number((await client.query("SELECT COUNT(*) FROM discount.redemptions WHERE discount_id=$1 AND status='reserved'",[discount.id])).rows[0].count);
+            if(Number(discount.usage_count)+reserved>=discount.usage_limit)throw failure(409,'This discount code has reached its usage limit.');
+        }
+        await client.query("INSERT INTO discount.redemptions(payment_id,discount_id,status) VALUES($1,$2,'reserved')",[paymentId,discount.id]);
+        await client.query('COMMIT');res.json({reserved:true,status:'reserved'});
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}));
+
+app.post('/internal/discounts/:id/use', internalOnly, wrap(async (req,res) => {
+    const {paymentId}=req.body||{};
+    if(!uuid(req.params.id)||!uuid(paymentId))throw failure(400,'Invalid discount redemption.');
+    const client=await pool.connect();
+    try{
+        await client.query('BEGIN');
+        const discount=(await client.query('SELECT id,usage_limit,usage_count FROM discount.discounts WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];
+        if(!discount)throw failure(404,'Discount not found.');
+        const redemption=(await client.query('SELECT discount_id,status FROM discount.redemptions WHERE payment_id=$1 FOR UPDATE',[paymentId])).rows[0];
+        if(!redemption||redemption.discount_id!==discount.id)throw failure(409,'Discount reservation not found.');
+        if(redemption.status==='reserved'){
+            await client.query("UPDATE discount.redemptions SET status='used',used_at=NOW() WHERE payment_id=$1",[paymentId]);
+            await client.query('UPDATE discount.discounts SET usage_count=usage_count+1,updated_at=NOW() WHERE id=$1',[discount.id]);
+        }
+        const current=(await client.query('SELECT usage_count,usage_limit FROM discount.discounts WHERE id=$1',[discount.id])).rows[0];
+        await client.query('COMMIT');
+        res.json({usageCount:current.usage_count,usageLimit:current.usage_limit,limitReached:current.usage_limit?current.usage_count>=current.usage_limit:false});
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}));
+
+app.post('/internal/discounts/:id/release', internalOnly, wrap(async(req,res)=>{
+    const {paymentId}=req.body||{};
+    if(!uuid(req.params.id)||!uuid(paymentId))throw failure(400,'Invalid discount release.');
+    const result=await pool.query("DELETE FROM discount.redemptions WHERE payment_id=$1 AND discount_id=$2 AND status='reserved' RETURNING payment_id",[paymentId,req.params.id]);
+    res.json({released:result.rowCount===1});
 }));
 
 start();

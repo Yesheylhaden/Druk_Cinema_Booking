@@ -32,3 +32,5 @@ CREATE TABLE IF NOT EXISTS identity.action_tokens (
 );
 CREATE INDEX IF NOT EXISTS action_tokens_user ON identity.action_tokens(user_id,purpose);
 ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin'));
+ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;

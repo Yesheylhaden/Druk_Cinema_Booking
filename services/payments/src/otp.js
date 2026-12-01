@@ -2,17 +2,25 @@ import {randomInt,randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 import {validBooking} from '../../common/booking-validation.js';
 import {demoPaymentsEnabled} from './payment-mode.js';
 import {emailEnabled,sendPaymentOtp} from './notifications.js';
-export const selectionHash=(body,total)=>createHash('sha256').update(JSON.stringify([body.movieId,body.showtimeId,[...body.seats].sort(),Number(total)])).digest('hex');
+import {call,failure} from '../../common/http.js';
+export const selectionHash=(body,total)=>createHash('sha256').update(JSON.stringify([body.movieId,body.showtimeId,[...body.seats].sort(),Number(total),String(body.discountCode||'').trim().toUpperCase()])).digest('hex');
+export async function priceSelection(body,show){
+ const subtotal=Number(show.price)*body.seats.length,code=typeof body.discountCode==='string'?body.discountCode.trim():'';
+ if(!code)return {subtotal,total:subtotal,discountId:null,discountAmount:0,discountCode:null};
+ if(code.length>50)throw failure(400,'Discount codes can contain at most 50 characters.','DISCOUNT_INVALID');
+ const result=await call('discounts','/api/discounts/validate',{body:{code,bookingAmount:subtotal}});
+ if(!result.valid)throw failure(400,result.reason||'This discount code is not valid for this booking.','DISCOUNT_INVALID');
+ return {subtotal,total:Number(result.finalAmount),discountId:result.discountId,discountAmount:Number(result.discountAmount),discountCode:result.code};
+}
 export const otpHash=(code,salt)=>createHash('sha256').update(salt+':'+code).digest('hex');
 export const otpMatches=(code,row)=>typeof code==='string'&&/^\d{6}$/.test(code)&&timingSafeEqual(Buffer.from(otpHash(code,row.salt),'hex'),Buffer.from(row.code_hash,'hex'));
 export function otpRequest(pool){return async(req,res)=>{
  if(!demoPaymentsEnabled(process.env))return res.status(503).json({error:'Demo payments are not enabled.'});
  const body={...req.body,name:req.account.name,email:req.account.email};
  if(!validBooking(body)||!/^[a-f0-9-]{36}$/i.test(body.requestId||'')||body.acknowledgeDemo!==true)return res.status(400).json({error:'Select your seats and acknowledge demo payment first.'});
- const response=await fetch((process.env.SHOWTIMES_URL||'http://localhost:4006')+'/api/showtimes?movieId='+body.movieId,{signal:AbortSignal.timeout(5000)});
- if(!response.ok)throw Error('Showtimes unavailable');
- const show=(await response.json()).find(item=>item.id===body.showtimeId);if(!show)return res.status(400).json({error:'This showtime is no longer available.'});
- const code=String(randomInt(0,1000000)).padStart(6,'0'),salt=randomBytes(16).toString('hex'),total=Number(show.price)*body.seats.length;
+ const shows=await call('showtimes','/api/showtimes?movieId='+body.movieId),show=shows.find(item=>item.id===body.showtimeId);if(!show)return res.status(400).json({error:'This showtime is no longer available.'});
+ const pricing=await priceSelection(body,show);
+ const code=String(randomInt(0,1000000)).padStart(6,'0'),salt=randomBytes(16).toString('hex'),total=pricing.total;
  const client=await pool.connect();
  try{
   await client.query('BEGIN');

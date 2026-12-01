@@ -21,3 +21,12 @@ CREATE TABLE IF NOT EXISTS discount.discounts (
 CREATE INDEX IF NOT EXISTS idx_discounts_code ON discount.discounts(code);
 CREATE INDEX IF NOT EXISTS idx_discounts_active ON discount.discounts(is_active) WHERE is_active = true;
 CREATE INDEX IF NOT EXISTS idx_discounts_validity ON discount.discounts(valid_from, valid_until);
+
+CREATE TABLE IF NOT EXISTS discount.redemptions (
+    payment_id UUID PRIMARY KEY,
+    discount_id UUID NOT NULL REFERENCES discount.discounts(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK(status IN ('reserved','used')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    used_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS redemptions_discount_status ON discount.redemptions(discount_id,status);

@@ -110,5 +110,37 @@
     "port": 4014,
     "schema": "discount",
     "role": "discounts_runtime"
+  },
+  {
+    "proposal": 22,
+    "name": "reviews",
+    "title": "Review & Rating",
+    "port": 4015,
+    "schema": "reviews",
+    "role": "reviews_runtime"
+  },
+  {
+    "proposal": 23,
+    "name": "promotions",
+    "title": "Promotion Campaigns",
+    "port": 4016,
+    "schema": "promotion",
+    "role": "promotions_runtime"
+  },
+  {
+    "proposal": 24,
+    "name": "admin-management",
+    "title": "Admin Management",
+    "port": 4017,
+    "schema": "identity",
+    "role": "admin_management_runtime"
+  },
+  {
+    "proposal": 25,
+    "name": "analytics",
+    "title": "Reporting & Analytics",
+    "port": 4018,
+    "schema": "booking (read-only)",
+    "role": "analytics_runtime"
   }
 ]

@@ -12,6 +12,14 @@ export async function createDataStore(filePath) {
     for (const key of ['movies', 'bookings', 'showtimes']) {
       if (!Array.isArray(data[key])) throw new Error(`Invalid database: missing ${key}`);
     }
+    // Add the dashboard account collection to existing JSON files without
+    // disturbing any already persisted movies, bookings, or showtimes.
+    if (!Array.isArray(data.accounts)) {
+      data.accounts = structuredClone(seedData.accounts);
+      const temporaryPath = `${filePath}.tmp`;
+      await writeFile(temporaryPath, JSON.stringify(data, null, 2));
+      await rename(temporaryPath, filePath);
+    }
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     data = structuredClone(seedData);

@@ -1,5 +1,5 @@
-// Change this URL when deploying the frontend and API to different hosts.
-const API_BASE_URL = 'http://localhost:3001/api';
+// The standalone dashboard and its API are served by the same Node process.
+const API_BASE_URL = '/api';
 
 async function request(path, options = {}) {
   let response;
@@ -10,7 +10,7 @@ async function request(path, options = {}) {
       signal: AbortSignal.timeout(10000)
     });
   } catch {
-    throw new Error('Cannot reach the backend. Start both servers with npm start.');
+    throw new Error('Cannot reach the API. Start the Node server with npm start.');
   }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'The request failed');
@@ -23,5 +23,10 @@ export const api = {
   updateMovie: (id, changes) => request(`/movies/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) }),
   getBookings: () => request('/bookings'),
   getShowtimes: () => request('/showtimes'),
-  getDashboard: () => request('/dashboard')
+  getDashboard: () => request('/dashboard'),
+  getAdmins: () => request('/admins'),
+  createAdmin: account => request('/admins', { method: 'POST', body: JSON.stringify(account) }),
+  updateAdmin: (id, changes) => request(`/admins/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) }),
+  deleteAdmin: id => request(`/admins/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getReports: () => request('/reports')
 };

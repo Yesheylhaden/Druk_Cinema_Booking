@@ -10,6 +10,8 @@ try{
  await client.query(await read('../../catalog/src/movies.sql'));
  await client.query(await read('../../catalog/src/theatres.sql'));
  await client.query(await read('../../discounts/src/schema.sql'));
+ await client.query(await read('../../reviews/src/schema.sql'));
+ await client.query(await read('../../promotions/src/schema.sql'));
  await client.query(await read('./schema.sql'));
  const applied=(await client.query("SELECT 1 FROM infrastructure.migrations WHERE id='independent-services-v1'")).rows.length;
  if(!applied){
@@ -26,16 +28,22 @@ try{
   INSERT INTO tickets.records(booking_id,created_at,email_attempts,email_requested_at,emailed_at) SELECT id,created_at,email_attempts,email_requested_at,emailed_at FROM booking.reservations ON CONFLICT DO NOTHING;
   INSERT INTO infrastructure.migrations(id) VALUES('independent-services-v1');`);
  }
- const grants={auth:['identity'],profiles:['profiles'],movies:['movies'],cinemas:['cinemas'],showtimes:['showtimes'],halls:['halls'],seats:['seats'],reservations:['reservations'],payments:['payments'],tickets:['tickets'],notifications:['notifications'],search:['search'],bookings:['booking'],discounts:['discount']};
+ const grants={auth:['identity'],profiles:['profiles'],movies:['movies'],cinemas:['cinemas'],showtimes:['showtimes'],halls:['halls'],seats:['seats'],reservations:['reservations'],payments:['payments'],tickets:['tickets'],notifications:['notifications'],search:['search'],bookings:['booking'],discounts:['discount'],reviews:['reviews'],promotions:['promotion'],'admin-management':['identity'],analytics:['booking']};
  for(const [name,schemas] of Object.entries(grants)){
-  const role=name+'_runtime';
+  const role=name.replaceAll('-','_')+'_runtime';
   if(!(await client.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rows.length)await client.query('CREATE ROLE '+role+' LOGIN');
-  const formatted=(await client.query("SELECT format('ALTER ROLE %I PASSWORD %L',$1::text,$2::text) AS sql",[role,(process.env[name.toUpperCase()+'_DB_PASSWORD']||process.env.POSTGRES_PASSWORD)])).rows[0].sql;await client.query(formatted);
+  const envName=name.toUpperCase().replaceAll('-','_')+'_DB_PASSWORD';
+  const formatted=(await client.query("SELECT format('ALTER ROLE %I PASSWORD %L',$1::text,$2::text) AS sql",[role,(process.env[envName]||process.env.POSTGRES_PASSWORD)])).rows[0].sql;await client.query(formatted);
   for(const schema of schemas){
    await client.query('GRANT USAGE ON SCHEMA '+schema+' TO '+role);
    if(name==='bookings')await client.query('GRANT SELECT,INSERT,UPDATE,DELETE ON booking.reservations TO '+role);
+   else if(name==='admin-management'){
+    await client.query('GRANT SELECT,INSERT,UPDATE ON identity.users TO '+role);
+    await client.query('GRANT DELETE ON identity.sessions,identity.action_tokens TO '+role);
+   }
+   else if(name==='analytics')await client.query('GRANT SELECT ON booking.reservations TO '+role);
    else await client.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA '+schema+' TO '+role);
-   await client.query('GRANT USAGE,SELECT,UPDATE ON ALL SEQUENCES IN SCHEMA '+schema+' TO '+role);
+   if(!['analytics','admin-management'].includes(name))await client.query('GRANT USAGE,SELECT,UPDATE ON ALL SEQUENCES IN SCHEMA '+schema+' TO '+role);
   }
  }
  await client.query('COMMIT');console.log('Independent service schemas migrated. Existing records preserved.');

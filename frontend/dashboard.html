@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090a0c">
+  <title>Druk Cinema · Admin dashboard</title>
+  <link rel="stylesheet" href="/assets/css/dashboard.css">
+  <script type="module" src="/assets/js/dashboard.js"></script>
+</head>
+<body>
+  <aside id="sidebar" aria-label="Dashboard sidebar">
+    <a class="brand" href="/admin" aria-label="Druk Cinema dashboard home">
+      <img src="/assets/images/druk-cinema-logo.png" alt="">
+      <span>DRUK CINEMA<small>ADMIN DASHBOARD</small></span>
+    </a>
+    <p class="nav-label">WORKSPACE</p>
+    <nav aria-label="Dashboard sections">
+      <button type="button" data-page="overview"><span aria-hidden="true">⌂</span> Overview</button>
+      <button type="button" data-page="movies"><span aria-hidden="true">▣</span> Movies</button>
+      <button type="button" data-page="showtimes"><span aria-hidden="true">◷</span> Showtimes</button>
+      <button type="button" data-page="bookings"><span aria-hidden="true">▤</span> Bookings <b id="booking-count">0</b></button>
+      <button type="button" data-page="admins"><span aria-hidden="true">♙</span> Admin management</button>
+      <button type="button" data-page="reports"><span aria-hidden="true">▥</span> Reports &amp; analytics</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="cinema-status"><span class="live-dot"></span>Dashboard API connected<small>Stored in local JSON data</small></div>
+      <div class="profile"><span class="avatar" aria-hidden="true">DC</span><div>Druk Cinema<small>Dashboard operator</small></div></div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header>
+      <div><button id="menu" type="button" aria-label="Open dashboard navigation" aria-controls="sidebar" aria-expanded="false">☰</button><span class="breadcrumb">Dashboard <span>/</span> <strong id="crumb">Overview</strong></span></div>
+      <div class="header-right"><span class="demo">STANDALONE DASHBOARD</span><button id="notifications" type="button" aria-label="Show pending bookings">♧<i aria-hidden="true"></i></button></div>
+    </header>
+    <main>
+      <div class="page-heading">
+        <div><p class="eyebrow">DRUK CINEMA · MANAGEMENT</p><h1 id="page-title">Dashboard overview<span>.</span></h1><p id="subtitle">Welcome back. Here’s what’s happening at Druk Cinema.</p></div>
+        <button id="add-movie" class="primary" type="button">＋ Add a movie</button>
+      </div>
+
+      <section id="overview" aria-label="Dashboard overview">
+        <div class="toolbar">
+          <div><h2>At a glance</h2><p>Totals come from dashboard records. Chart figures are illustrative demo data.</p></div>
+          <span class="date">Dashboard summary</span>
+        </div>
+        <div class="stats" id="stats" aria-live="polite"><p class="empty">Loading dashboard data…</p></div>
+        <div class="chart-grid">
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Revenue trend <span class="demo-tag">DEMO DATA</span></h2><p>Illustrative weekly figures, separate from booking totals.</p></div></div>
+            <div class="chart-total" id="demo-revenue-total">Nu. 0 <span>DEMO</span></div>
+            <div id="demo-chart" class="demo-chart" role="img" aria-label="Illustrative weekly revenue chart"></div>
+          </article>
+          <article class="panel occupancy">
+            <div class="panel-heading"><div><h2>Seat occupancy <span class="demo-tag">DEMO DATA</span></h2><p>Illustrative figure, not calculated from showtime seats.</p></div></div>
+            <div class="donut" id="demo-occupancy"><div><strong>78<span>%</span></strong><small>Illustrative demo</small></div></div>
+            <div class="legend"><span><i></i>Occupied<b id="occupancy-occupied">78%</b></span><span><i></i>Available<b id="occupancy-available">22%</b></span></div>
+          </article>
+        </div>
+        <div class="bottom-grid">
+          <article class="panel"><div class="panel-heading"><div><h2>Recent bookings</h2><p>Booking records are read-only.</p></div><button class="text-button" type="button" data-goto="bookings">View all →</button></div><div class="table-wrap" id="recent-table"></div></article>
+          <article class="panel now-showing"><div class="panel-heading"><div><h2>Now showing</h2><p>Movies currently listed for screening.</p></div><button class="text-button" type="button" data-goto="movies">Manage →</button></div><div id="movie-preview"></div></article>
+        </div>
+      </section>
+      <section id="management" hidden aria-label="Dashboard section"></section>
+      <footer><span>Druk Cinema · Standalone dashboard</span><span>Roles here are stored account data; they do not secure API access.</span></footer>
+    </main>
+  </div>
+
+  <dialog id="movie-dialog" aria-labelledby="movie-dialog-title">
+    <div class="panel-heading"><div><p class="eyebrow">MOVIE LIBRARY</p><h2 id="movie-dialog-title">Add a movie</h2><p>Adding a movie does not create a showtime.</p></div><button id="close-dialog" type="button" aria-label="Close add movie form">×</button></div>
+    <form id="movie-form">
+      <label>Movie title<input name="title" maxlength="80" required></label>
+      <div class="form-row"><label>Genre<select name="genre" required><option>Drama</option><option>Romance</option><option>Comedy</option><option>Adventure</option><option>Action</option></select></label><label>Runtime (minutes)<input name="runtime" type="number" min="1" max="600" value="120" required></label></div>
+      <label>Status<select name="status"><option>Coming soon</option><option>Now showing</option></select></label>
+      <button class="primary" type="submit">Save movie</button>
+    </form>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
