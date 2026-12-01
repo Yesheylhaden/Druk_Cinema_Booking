@@ -19,7 +19,7 @@ jobs:
       - run: docker compose up --build -d
       - run: node scripts/wait-services.mjs
       - run: RUN_INTEGRATION=1 node --test tests/frontendIntegration.test.js tests/frontendProfile.integration.test.js tests/frontendCatalog.integration.test.js tests/frontendServices.integration.test.js
-      - run: DEMO_PAYMENTS=true docker compose up -d bookings
+      - run: DEMO_PAYMENTS=true docker compose up -d --force-recreate bookings
       - run: RUN_INTEGRATION=1 node --test tests/frontendDemo.integration.test.js
       - if: always()
         run: docker compose down
