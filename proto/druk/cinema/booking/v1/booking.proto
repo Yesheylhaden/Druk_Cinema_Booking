@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package druk.cinema.booking.v1;
+
+service BookingService {
+  rpc GetBooking(GetBookingRequest) returns (Booking);
+  rpc ListMyBookings(ListMyBookingsRequest) returns (ListMyBookingsResponse);
+}
+
+message GetBookingRequest {
+  string reference = 1;
+}
+
+message ListMyBookingsRequest {
+  uint32 page_size = 1;
+}
+
+message ListMyBookingsResponse {
+  repeated Booking bookings = 1;
+}
+
+message Booking {
+  string reference = 1;
+  string movie_title = 2;
+  int32 showtime_id = 3;
+  string starts_at = 4;
+  string auditorium = 5;
+  repeated string seats = 6;
+  double total = 7;
+  string status = 8;
+  string payment_status = 9;
+  string created_at = 10;
+  bool demo = 11;
+}

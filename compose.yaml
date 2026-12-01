@@ -89,8 +89,9 @@ services:
     environment:
       <<: *runtime-env
       PORT: 4002
+      GRPC_PORT: 50052
       DATABASE_URL: postgresql://bookings_runtime:${BOOKINGS_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/druk_cinema
-    ports: ["127.0.0.1:4002:4002"]
+    ports: ["127.0.0.1:4002:4002","127.0.0.1:50052:50052"]
   auth:
     <<: *runtime
     command: ["node","services/auth/src/server.js"]

@@ -1,4 +1,7 @@
 import {randomUUID} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import grpc from '@grpc/grpc-js';
+import protoLoader from '@grpc/proto-loader';
 import {service,wrap,authenticate,call,failure,uuid,urlFor,notificationsReady} from '../../common/http.js';
 import {validBooking} from '../../common/booking-validation.js';
 const {app,pool,start}=service('bookings');
@@ -52,4 +55,21 @@ async function owned(req){const row=(await pool.query('SELECT * FROM booking.res
 app.get('/api/bookings/:id',wrap(async(req,res)=>{const row=await owned(req);res.json({...present(row),name:row.name,email:row.email,userId:row.user_id});}));
 app.post('/api/bookings/:id/confirm',wrap(async(req,res)=>{let row=await owned(req);if(row.status==='confirmed')return res.json(present(row));if(row.status!=='pending_confirmation'||!row.payment_id)throw failure(409,'This booking cannot be confirmed.');row=await confirmBooking(row);res.json(present(row));}));
 app.post('/api/bookings/:id/cancel',wrap(async(req,res)=>{await owned(req);throw failure(409,'Bookings are final and cannot be cancelled.');}));
-start();
+function grpcBooking(row,email){const booking=present(row,email);return {reference:booking.reference,movieTitle:booking.movieTitle,showtimeId:booking.showtimeId,startsAt:new Date(booking.startsAt).toISOString(),auditorium:booking.auditorium,seats:booking.seats,total:booking.total,status:booking.status,paymentStatus:booking.paymentStatus,createdAt:new Date(booking.createdAt).toISOString(),demo:booking.demo};}
+function grpcFailure(error){const status=error.status===401?grpc.status.UNAUTHENTICATED:error.status===404?grpc.status.NOT_FOUND:error.status===400?grpc.status.INVALID_ARGUMENT:error.status===409?grpc.status.FAILED_PRECONDITION:grpc.status.UNAVAILABLE;return {code:status,message:error.message||'Booking service is unavailable.'};}
+async function grpcAccount(metadata){const cookie=metadata.get('cookie')[0];if(typeof cookie!=='string'||!cookie)throw failure(401,'Please sign in to continue.');return (await call('auth','/api/auth/me',{cookie})).user;}
+async function grpcOwned(reference,metadata){if(!uuid(reference))throw failure(404,'Booking not found.');const account=await grpcAccount(metadata);const row=(await pool.query('SELECT * FROM booking.reservations WHERE id=$1 AND user_id=$2',[reference,account.id])).rows[0];if(!row)throw failure(404,'Booking not found.');return hydrate(row);}
+async function startGrpc(){
+ const path=fileURLToPath(new URL('../../../proto/druk/cinema/booking/v1/booking.proto',import.meta.url));
+ const definition=protoLoader.loadSync(path,{keepCase:false,defaults:true,oneofs:true});
+ const contract=grpc.loadPackageDefinition(definition).druk.cinema.booking.v1.BookingService;
+ const server=new grpc.Server();
+ server.addService(contract.service,{
+  GetBooking:async(rpc,callback)=>{try{callback(null,grpcBooking(await grpcOwned(rpc.request.reference,rpc.metadata),await notificationsReady()));}catch(error){callback(grpcFailure(error));}},
+  ListMyBookings:async(rpc,callback)=>{try{const account=await grpcAccount(rpc.metadata),limit=Math.min(Math.max(Number(rpc.request.pageSize)||50,1),200),rows=(await pool.query("SELECT * FROM booking.reservations WHERE user_id=$1 AND status<>'failed' ORDER BY created_at DESC LIMIT $2",[account.id,limit])).rows,email=await notificationsReady();callback(null,{bookings:await Promise.all(rows.map(async row=>grpcBooking(await hydrate(row),email)))});}catch(error){callback(grpcFailure(error));}}
+ });
+ const port=Number(process.env.GRPC_PORT||50052);
+ await new Promise((resolve,reject)=>server.bindAsync('0.0.0.0:'+port,grpc.ServerCredentials.createInsecure(),error=>error?reject(error):resolve()));
+ server.start();console.log('bookings gRPC listening on '+port);
+}
+start();await startGrpc();

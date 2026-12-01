@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY frontend/package.json frontend/package.json
 COPY services services
+COPY proto proto
 RUN rm -rf node_modules services/*/node_modules && npm ci --omit=dev --workspaces --include-workspace-root --no-audit --no-fund
 USER node
 CMD ["node","services/auth/src/server.js"]
